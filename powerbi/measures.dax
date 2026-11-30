@@ -1,0 +1,176 @@
+// =====================================================================
+// PulseIQ | DAX measures                         (48 measures)
+// ---------------------------------------------------------------------
+// Create a blank table called "_Measures" (Enter data > Load) and add
+// each measure below to it.  Display folders are in the comments.
+//
+// MODEL RELATIONSHIPS (all one-to-many, single direction):
+//   dim_state[state]      -> fact_state_quarter[state], fact_trans_type[state],
+//                            fact_brand[state], fact_district[state], fact_top_districts[state]
+//   dim_period[period_id] -> the same five fact tables on [period_id]
+// Mark nothing as a "date table": period_index (1..20) drives time shifts.
+// =====================================================================
+
+// ============ 1. Core volume & value ============
+Total Transactions = SUM ( fact_state_quarter[txn_count] )
+Total Value (INR) = SUM ( fact_state_quarter[txn_amount] )
+Total Value (Cr) = DIVIDE ( [Total Value (INR)], 10000000 )
+Total Value (Lakh Cr) = DIVIDE ( [Total Value (INR)], 1000000000000 )
+Avg Ticket (INR) = DIVIDE ( [Total Value (INR)], [Total Transactions] )
+
+// ============ 2. Users & engagement ============
+// Registered users are a CUMULATIVE SNAPSHOT: take the latest quarter in context, never sum quarters.
+Registered Users =
+VAR LastPeriod = MAX ( dim_period[period_id] )
+RETURN
+    CALCULATE (
+        SUM ( fact_state_quarter[registered_users] ),
+        FILTER ( ALL ( dim_period[period_id] ), dim_period[period_id] = LastPeriod )
+    )
+
+// Sum of quarterly user snapshots = denominator for "per quarter" engagement
+User-Quarters =
+SUMX ( VALUES ( dim_period[period_id] ), CALCULATE ( SUM ( fact_state_quarter[registered_users] ) ) )
+
+Txns per User per Qtr = DIVIDE ( [Total Transactions], [User-Quarters] )
+Value per User per Qtr (INR) = DIVIDE ( [Total Value (INR)], [User-Quarters] )
+
+// ============ 3. Time shifts (period_index based; works at any grain) ============
+Transactions PQ =
+CALCULATE (
+    [Total Transactions], ALL ( dim_period ),
+    TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 1 ), dim_period[period_index] )
+)
+Transactions PY =
+CALCULATE (
+    [Total Transactions], ALL ( dim_period ),
+    TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 4 ), dim_period[period_index] )
+)
+Value PQ (INR) =
+CALCULATE (
+    [Total Value (INR)], ALL ( dim_period ),
+    TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 1 ), dim_period[period_index] )
+)
+Value PY (INR) =
+CALCULATE (
+    [Total Value (INR)], ALL ( dim_period ),
+    TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 4 ), dim_period[period_index] )
+)
+Users PY =
+CALCULATE (
+    [Registered Users], ALL ( dim_period ),
+    TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 4 ), dim_period[period_index] )
+)
+
+// ============ 4. Growth ============
+Value QoQ % = DIVIDE ( [Total Value (INR)] - [Value PQ (INR)], [Value PQ (INR)] )
+Value YoY % = DIVIDE ( [Total Value (INR)] - [Value PY (INR)], [Value PY (INR)] )
+Transactions QoQ % = DIVIDE ( [Total Transactions] - [Transactions PQ], [Transactions PQ] )
+Transactions YoY % = DIVIDE ( [Total Transactions] - [Transactions PY], [Transactions PY] )
+Users YoY % = DIVIDE ( [Registered Users] - [Users PY], [Users PY] )
+
+// Growth % chosen by the "Growth Basis" dropdown (YoY / QoQ)
+Selected Growth % =
+IF ( SELECTEDVALUE ( 'Growth Basis'[Basis], "YoY" ) = "QoQ", [Value QoQ %], [Value YoY %] )
+
+// Compound annual growth rate 2018 -> 2022 (4 years); ignores the period slicer on purpose
+Value CAGR 2018-22 =
+VAR V18 = CALCULATE ( [Total Value (INR)], ALL ( dim_period ), dim_period[year] = 2018 )
+VAR V22 = CALCULATE ( [Total Value (INR)], ALL ( dim_period ), dim_period[year] = 2022 )
+RETURN IF ( V18 > 0 && V22 > 0, POWER ( DIVIDE ( V22, V18 ), 1 / 4 ) - 1 )
+
+Transactions CAGR 2018-22 =
+VAR C18 = CALCULATE ( [Total Transactions], ALL ( dim_period ), dim_period[year] = 2018 )
+VAR C22 = CALCULATE ( [Total Transactions], ALL ( dim_period ), dim_period[year] = 2022 )
+RETURN IF ( C18 > 0 && C22 > 0, POWER ( DIVIDE ( C22, C18 ), 1 / 4 ) - 1 )
+
+Users CAGR 2018-22 =
+VAR U18 = CALCULATE ( [Registered Users], ALL ( dim_period ), dim_period[year] = 2018, dim_period[quarter] = 4 )
+VAR U22 = CALCULATE ( [Registered Users], ALL ( dim_period ), dim_period[year] = 2022, dim_period[quarter] = 4 )
+RETURN IF ( U18 > 0 && U22 > 0, POWER ( DIVIDE ( U22, U18 ), 1 / 4 ) - 1 )
+
+// ============ 5. Geography: share, rank, concentration ============
+Value Share % = DIVIDE ( [Total Value (INR)], CALCULATE ( [Total Value (INR)], ALL ( dim_state ) ) )
+Users Share % = DIVIDE ( [Registered Users], CALCULATE ( [Registered Users], ALL ( dim_state ) ) )
+State Value Rank = RANKX ( ALL ( dim_state[state] ), [Total Value (INR)], , DESC, DENSE )
+
+// Cumulative share for the Pareto chart (states sorted by value)
+Cumulative Value Share % =
+VAR Cur = [Total Value (INR)]
+VAR AllStates = ALL ( dim_state[state] )
+RETURN
+    DIVIDE (
+        SUMX ( FILTER ( AllStates, [Total Value (INR)] >= Cur ), [Total Value (INR)] ),
+        SUMX ( AllStates, [Total Value (INR)] )
+    )
+
+// ABC class: A = states making up the first 80% of value, B = next 15%, C = rest
+ABC Class =
+VAR Prior = [Cumulative Value Share %] - [Value Share %]
+RETURN SWITCH ( TRUE (), Prior < 0.80, "A", Prior < 0.95, "B", "C" )
+
+// Herfindahl-Hirschman concentration index across states (0-10,000)
+HHI (State Concentration) =
+SUMX (
+    ALL ( dim_state[state] ),
+    POWER ( 100 * DIVIDE ( [Total Value (INR)], CALCULATE ( [Total Value (INR)], ALL ( dim_state ) ) ), 2 )
+)
+
+Top 5 Share % =
+VAR Top5 = TOPN ( 5, ALL ( dim_state[state] ), [Total Value (INR)], DESC )
+RETURN DIVIDE ( SUMX ( Top5, [Total Value (INR)] ), CALCULATE ( [Total Value (INR)], ALL ( dim_state ) ) )
+
+// ============ 6. Payment mix ============
+P2P Value Share % =
+DIVIDE ( CALCULATE ( SUM ( fact_trans_type[txn_amount] ), fact_trans_type[trans_type] = "Peer-to-peer payments" ), SUM ( fact_trans_type[txn_amount] ) )
+Merchant Value Share % =
+DIVIDE ( CALCULATE ( SUM ( fact_trans_type[txn_amount] ), fact_trans_type[trans_type] = "Merchant payments" ), SUM ( fact_trans_type[txn_amount] ) )
+Merchant Count Share % =
+DIVIDE ( CALCULATE ( SUM ( fact_trans_type[txn_count] ), fact_trans_type[trans_type] = "Merchant payments" ), SUM ( fact_trans_type[txn_count] ) )
+Recharge Count Share % =
+DIVIDE ( CALCULATE ( SUM ( fact_trans_type[txn_count] ), fact_trans_type[trans_type] = "Recharge & bill payments" ), SUM ( fact_trans_type[txn_count] ) )
+Type Count Share % =
+DIVIDE ( SUM ( fact_trans_type[txn_count] ), CALCULATE ( SUM ( fact_trans_type[txn_count] ), ALL ( fact_trans_type[trans_type] ) ) )
+Avg Ticket by Type (INR) = DIVIDE ( SUM ( fact_trans_type[txn_amount] ), SUM ( fact_trans_type[txn_count] ) )
+
+// ============ 7. Devices ============
+Brand Users = SUM ( fact_brand[user_count] )
+Brand Share % = DIVIDE ( [Brand Users], CALCULATE ( [Brand Users], ALL ( fact_brand[brand] ) ) )
+
+// ============ 8. Data integrity (flagged districts) ============
+// is_flagged = 1 for Hyderabad and Chhindwara (see sql Q36-Q38)
+Value Raw (District-based, INR) = SUM ( fact_district[txn_amount] )
+Value Adjusted (INR) = CALCULATE ( SUM ( fact_district[txn_amount] ), fact_district[is_flagged] = 0 )
+Transactions Adjusted = CALCULATE ( SUM ( fact_district[txn_count] ), fact_district[is_flagged] = 0 )
+Value Flagged Share % = DIVIDE ( [Value Raw (District-based, INR)] - [Value Adjusted (INR)], [Value Raw (District-based, INR)] )
+
+Value (Selected View, INR) =
+IF ( SELECTEDVALUE ( 'Data View'[View], "Raw data" ) = "Raw data", [Value Raw (District-based, INR)], [Value Adjusted (INR)] )
+
+Adjusted Value QoQ % =
+VAR Cur = [Value Adjusted (INR)]
+VAR Prev =
+    CALCULATE (
+        [Value Adjusted (INR)], ALL ( dim_period ),
+        TREATAS ( SELECTCOLUMNS ( VALUES ( dim_period[period_index] ), "i", dim_period[period_index] - 1 ), dim_period[period_index] )
+    )
+RETURN DIVIDE ( Cur - Prev, Prev )
+
+// ============ 9. Dynamic metric (drives map / bars from the Metric dropdown) ============
+Selected Metric =
+SWITCH (
+    SELECTEDVALUE ( 'Metric Selector'[Metric], "Transaction Value" ),
+    "Transaction Value",        [Total Value (Cr)],
+    "Transaction Count",        [Total Transactions],
+    "Registered Users",         [Registered Users],
+    "Avg Ticket Size",          [Avg Ticket (INR)],
+    "Txns per User (per qtr)",  [Txns per User per Qtr]
+)
+
+// ============ 10. Formatting helpers ============
+Value Label =
+VAR v = [Total Value (Cr)]
+RETURN IF ( v >= 100000, FORMAT ( v / 100000, "#,0.00" ) & " L Cr", FORMAT ( v, "#,0" ) & " Cr" )
+
+Growth Arrow = IF ( [Selected Growth %] >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( [Selected Growth %] ), "0.0%" )
+Growth Colour = IF ( [Selected Growth %] >= 0, "#2DD4A8", "#FB7185" )   // use in Conditional formatting > Field value

@@ -1,0 +1,37 @@
+state_id,state,country,region,is_ut,latitude,longitude
+1,Andaman & Nicobar Islands,India,Islands,1,11.7,92.7
+2,Andhra Pradesh,India,South,0,15.9,79.7
+3,Arunachal Pradesh,India,North-East,0,28.2,94.7
+4,Assam,India,North-East,0,26.2,92.9
+5,Bihar,India,East,0,25.1,85.3
+6,Chandigarh,India,North,1,30.73,76.78
+7,Chhattisgarh,India,Central,0,21.3,81.9
+8,Dadra & Nagar Haveli & Daman & Diu,India,West,1,20.3,72.95
+9,Delhi,India,North,1,28.6,77.2
+10,Goa,India,West,0,15.3,74.0
+11,Gujarat,India,West,0,22.3,71.7
+12,Haryana,India,North,0,29.1,76.1
+13,Himachal Pradesh,India,North,0,31.9,77.2
+14,Jammu & Kashmir,India,North,1,33.9,75.0
+15,Jharkhand,India,East,0,23.6,85.3
+16,Karnataka,India,South,0,14.8,75.7
+17,Kerala,India,South,0,10.5,76.3
+18,Ladakh,India,North,1,34.2,77.6
+19,Lakshadweep,India,Islands,1,10.57,72.64
+20,Madhya Pradesh,India,Central,0,23.5,78.3
+21,Maharashtra,India,West,0,19.7,75.7
+22,Manipur,India,North-East,0,24.7,93.9
+23,Meghalaya,India,North-East,0,25.5,91.4
+24,Mizoram,India,North-East,0,23.2,92.8
+25,Nagaland,India,North-East,0,26.1,94.5
+26,Odisha,India,East,0,20.5,84.4
+27,Puducherry,India,South,1,11.9,79.8
+28,Punjab,India,North,0,31.0,75.3
+29,Rajasthan,India,North,0,26.6,73.8
+30,Sikkim,India,North-East,0,27.6,88.5
+31,Tamil Nadu,India,South,0,11.1,78.4
+32,Telangana,India,South,0,17.9,79.1
+33,Tripura,India,North-East,0,23.8,91.7
+34,Uttar Pradesh,India,Central,0,26.8,80.9
+35,Uttarakhand,India,Central,0,30.1,79.2
+36,West Bengal,India,East,0,23.0,87.9

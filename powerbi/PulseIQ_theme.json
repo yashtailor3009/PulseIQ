@@ -1,0 +1,51 @@
+{
+  "name": "PulseIQ Midnight",
+  "dataColors": ["#7B5CFF", "#22D3EE", "#2DD4A8", "#FBBF24", "#F472B6", "#60A5FA", "#A78BFA", "#F97316", "#34D399", "#F43F5E"],
+  "background": "#0B0F1E",
+  "foreground": "#E8ECFF",
+  "tableAccent": "#7B5CFF",
+  "good": "#2DD4A8",
+  "neutral": "#FBBF24",
+  "bad": "#FB7185",
+  "maximum": "#2DD4A8",
+  "center": "#7B5CFF",
+  "minimum": "#2A3563",
+  "firstLevelElements": "#E8ECFF",
+  "secondLevelElements": "#9AA4D6",
+  "thirdLevelElements": "#2A3563",
+  "fourthLevelElements": "#7B5CFF",
+  "secondaryBackground": "#131A33",
+  "textClasses": {
+    "callout": { "fontSize": 30, "fontFace": "Segoe UI Semibold", "color": "#E8ECFF" },
+    "title": { "fontSize": 14, "fontFace": "Segoe UI Semibold", "color": "#E8ECFF" },
+    "header": { "fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#9AA4D6" },
+    "label": { "fontSize": 10, "fontFace": "Segoe UI", "color": "#9AA4D6" }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#131A33" } }, "transparency": 0, "show": true }],
+        "border": [{ "color": { "solid": { "color": "#2A3563" } }, "radius": 12, "show": true }],
+        "title": [{ "show": true, "fontColor": { "solid": { "color": "#E8ECFF" } }, "fontSize": 14, "fontFamily": "Segoe UI Semibold" }],
+        "visualHeader": [{ "show": false }]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#0B0F1E" } }, "transparency": 0 }],
+        "outspace": [{ "color": { "solid": { "color": "#0B0F1E" } } }]
+      }
+    },
+    "slicer": {
+      "*": {
+        "data": [{ "mode": "Dropdown" }],
+        "header": [{ "show": true, "fontColor": { "solid": { "color": "#9AA4D6" } } }]
+      }
+    },
+    "card": {
+      "*": {
+        "categoryLabels": [{ "show": true, "color": { "solid": { "color": "#9AA4D6" } }, "fontSize": 10 }]
+      }
+    }
+  }
+}
